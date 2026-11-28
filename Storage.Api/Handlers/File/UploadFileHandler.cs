@@ -30,7 +30,7 @@ internal class UploadFileHandler : IEndpointHandler
         [FromForm] IFormFile formFile,
         [FromServices] ILogger<GetBucketsHandler> logger,
         [FromServices] IClusterDataAccess clusterDataAccess,
-        [FromServices] INodeStorage nodeStorage,
+        [FromServices] IStorage storage,
         CancellationToken token)
     {
         using var activity = StorageTelemetry.Activity.StartActivity()
@@ -41,7 +41,7 @@ internal class UploadFileHandler : IEndpointHandler
         if (bucket == null)
             throw new BucketNotFoundException(bucketId);
 
-        var bucketStorage = nodeStorage.GetOrCreateBucket(bucket.BucketName);
+        var bucketStorage = storage.GetOrCreateBucket(bucket.BucketName);
 
         var fileHeader = new FileHeader(
             formFile.FileName,

@@ -6,8 +6,8 @@ using Storage.Api.Lss.Model;
 namespace Storage.Api.Lss;
 
 /// <summary>
-/// Хранит данные корзины в виде набора файлов-разделов (.lss). Каждый раздел может находиться
-/// в одном из состояний: Hot (чтение + запись), Warm (только чтение), Cold (чтение + удаление).
+/// Хранит данные корзины в виде набора файлов-разделов (.lss). Раздел либо открыт
+/// для записи, либо запечатан и доступен только для чтения.
 /// Синхронизирует одновременный доступ к нескольким разделам из нескольких потоков.
 /// </summary>
 internal sealed class BucketStorage : IBucketStorage
@@ -15,20 +15,17 @@ internal sealed class BucketStorage : IBucketStorage
     private const int WriteRetryCount = 10;
     private readonly string _bucketName;
     private readonly int _partSizeMb;
-    private readonly string _bucketHotDir;
-    private readonly string _bucketColdDir;
+    private readonly string _bucketDir;
     private readonly ConcurrentDictionary<int, PartStorage> _partsMap = new();
     private volatile PartStorage? _partStorage;
     private readonly Lock _lock = new();
 
-    public BucketStorage(string hotDir, string coldDir, string bucketName, int partSizeMb)
+    public BucketStorage(string dataDir, string bucketName, int partSizeMb)
     {
         _bucketName = bucketName;
         _partSizeMb = partSizeMb;
-        _bucketHotDir = Path.Combine(hotDir, bucketName);
-        _bucketColdDir = Path.Combine(coldDir, bucketName);
-        LoadParts(_bucketHotDir);
-        LoadParts(_bucketColdDir);
+        _bucketDir = Path.Combine(dataDir, bucketName);
+        LoadParts();
         if (_partStorage == null)
             _partStorage = AddActivePart(GetNextPartNumber());
     }
@@ -185,13 +182,12 @@ internal sealed class BucketStorage : IBucketStorage
     }
 
     /// <summary>
-    /// Применяет политику хранения к разделам корзины:
-    /// 1. Перемещает тёплые файлы в холодные.
-    /// 2. Удаляет холодные файлы.
+    /// Применяет политику хранения к разделам корзины: удаляет запечатанные разделы
+    /// с истёкшим сроком хранения.
     /// </summary>
-    /// <param name="policy"></param>
+    /// <param name="ttl">Срок хранения раздела после последней записи.</param>
     /// <param name="token"></param>
-    public async Task ApplyRetentionPolicy(RetentionPolicy policy, CancellationToken token)
+    public async Task ApplyRetentionPolicy(TimeSpan ttl, CancellationToken token)
     {
         using var activity = StorageTelemetry.Activity.StartActivity()
             ?.WithDisplayName($"Применение политики хранения для корзины {_bucketName}");
@@ -202,9 +198,9 @@ internal sealed class BucketStorage : IBucketStorage
         var parts = _partsMap.Values.ToList();
         foreach (var part in parts)
         {
-            var partType = await part.ApplyRetentionPolicy(policy, _bucketColdDir, token);
-            if (partType == PartTypeEnum.Deleted)
-                _partsMap.Remove(part.PartNumber, out var p);
+            var isDeleted = await part.ApplyRetentionPolicy(ttl, token);
+            if (isDeleted)
+                _partsMap.Remove(part.PartNumber, out _);
         }
 
         activity?.AddEvent($"Обработано {parts.Count} разделов");
@@ -223,22 +219,22 @@ internal sealed class BucketStorage : IBucketStorage
         }
     }
 
-    private void LoadParts(string bucketDir)
+    private void LoadParts()
     {
         using var bucketActivity = StorageTelemetry.Activity.StartActivity()
             ?.WithDisplayName($"Загрузка файлов корзины {_bucketName}");
 
         try
         {
-            if (!Directory.Exists(bucketDir))
+            if (!Directory.Exists(_bucketDir))
             {
-                bucketActivity?.AddEvent($"Создание директории {bucketDir} для корзины {_bucketName}");
-                Directory.CreateDirectory(bucketDir);
+                bucketActivity?.AddEvent($"Создание директории {_bucketDir} для корзины {_bucketName}");
+                Directory.CreateDirectory(_bucketDir);
                 return;
             }
 
             var partFiles = Directory
-                .EnumerateFiles(bucketDir, "*.lss", SearchOption.AllDirectories);
+                .EnumerateFiles(_bucketDir, "*.lss", SearchOption.AllDirectories);
             foreach (var partFile in partFiles)
             {
                 using var partActivity = StorageTelemetry.Activity.StartActivity()
@@ -249,11 +245,11 @@ internal sealed class BucketStorage : IBucketStorage
                     if (!_partsMap.TryAdd(part.PartNumber, part))
                         throw new InvalidOperationException(
                             $"Обнаружен дубликат раздела {part.PartNumber} для корзины {_bucketName}");
-                    if (!part.IsHot)
+                    if (part.IsWarm)
                         continue;
                     if (_partStorage != null)
                         throw new InvalidOperationException(
-                            $"Горячий раздел для корзины {_bucketName} уже существует: {_partStorage.PartNumber}, дубликат: {part.PartNumber}");
+                            $"Открытый раздел для корзины {_bucketName} уже существует: {_partStorage.PartNumber}, дубликат: {part.PartNumber}");
                     _partStorage = part;
                 }
                 catch (Exception ex2)
@@ -272,7 +268,7 @@ internal sealed class BucketStorage : IBucketStorage
 
     private PartStorage AddActivePart(int nextPartNumber)
     {
-        var partStorage = PartStorage.Create(_bucketHotDir, nextPartNumber, _partSizeMb);
+        var partStorage = PartStorage.Create(_bucketDir, nextPartNumber, _partSizeMb);
         if (!_partsMap.TryAdd(nextPartNumber, partStorage))
             throw new InvalidOperationException($"Дубликат номера раздела {nextPartNumber}");
         return partStorage;

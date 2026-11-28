@@ -17,7 +17,7 @@ internal static class StorageInstaller
             .AddTransient<DatabaseInitializer>()
             .AddHostedService<PolicyService>()
             .BindOptions<StorageOptions>(configuration)
-            .AddSingleton<INodeStorage, NodeStorage>();
+            .AddSingleton<IStorage, Lss.Storage>();
     }
     
     public static async Task<T> UseClusterAsync<T>(this T host)

@@ -1,25 +1,20 @@
 using System.Security.Cryptography;
 using Storage.Api.Lss;
 using Storage.Api.Lss.Model;
-using Storage.Cluster;
 
 namespace Storage.Tests;
 
 public class BucketStorageTests
 {
-    private const string HotPath = @"D:\\Share\lss\hot\bucket";
-    private const string ColdPath = @"D:\\Share\lss\cold\bucket";
+    private const string DataDir = @"D:\\Share\lss\hot";
     private const string BucketName = "test_bucket";
 
     [OneTimeSetUp]
     public void Setup()
     {
-        if (Directory.Exists(HotPath))
-            Directory.Delete(HotPath, true);
-        Directory.CreateDirectory(HotPath);
-        if (Directory.Exists(ColdPath))
-            Directory.Delete(ColdPath, true);
-        Directory.CreateDirectory(ColdPath);
+        if (Directory.Exists(DataDir))
+            Directory.Delete(DataDir, true);
+        Directory.CreateDirectory(DataDir);
     }
 
     [OneTimeTearDown]
@@ -28,10 +23,8 @@ public class BucketStorageTests
         GC.Collect();
         GC.WaitForPendingFinalizers();
         GC.Collect();
-        if (Directory.Exists(HotPath))
-            Directory.Delete(HotPath, true);
-        if (Directory.Exists(ColdPath))
-            Directory.Delete(ColdPath, true);
+        if (Directory.Exists(DataDir))
+            Directory.Delete(DataDir, true);
     }
 
     [Test]
@@ -39,7 +32,7 @@ public class BucketStorageTests
     {
         var locationList = new List<(DataLocation Location, string Hash)>();
 
-        using (var ps0 = new BucketStorage(HotPath, ColdPath, BucketName, 100))
+        using (var ps0 = new BucketStorage(DataDir, BucketName, 100))
         {
             for (var i = 0; i < 100; i++)
             {
@@ -54,7 +47,7 @@ public class BucketStorageTests
             }
         }
 
-        using (var ps2 = new BucketStorage(HotPath, ColdPath, BucketName, 100))
+        using (var ps2 = new BucketStorage(DataDir, BucketName, 100))
         {
             foreach (var (location, wHash) in locationList)
             {

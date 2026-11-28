@@ -1,7 +1,6 @@
 ﻿using Microsoft.Extensions.Options;
 using Storage.Api.DataAccess;
 using Storage.Api.Lss;
-using Storage.Api.Lss.Model;
 using Storage.Api.Options;
 using Storage.Api.Internal;
 
@@ -11,7 +10,7 @@ internal class PolicyService(
     ILogger<PolicyService> logger,
     IOptions<StorageOptions> options,
     IServiceScopeFactory scopeFactory,
-    INodeStorage nodeStorage) : BackgroundService
+    IStorage storage) : BackgroundService
 {
     private readonly StorageOptions _options = options.Value;
 
@@ -41,11 +40,10 @@ internal class PolicyService(
 
     private async Task ApplyPolicyAsync(CancellationToken token)
     {
-        // Физически удаляется после истечения срока хранения в холодном хранилище.
         using var scope = scopeFactory.CreateScope();
         var clusterDataAccess = scope.ServiceProvider.GetRequiredService<IClusterDataAccess>();
         var buckets = await clusterDataAccess.GetBucketsAsync(token);
-        var policyMap = buckets.ToDictionary(x => x.BucketName, x => new RetentionPolicy(x.Ttl));
-        await nodeStorage.ApplyRetentionPolicy(x => policyMap[x], token);
+        var ttlByBucket = buckets.ToDictionary(x => x.BucketName, x => x.Ttl);
+        await storage.ApplyRetentionPolicy(ttlByBucket, token);
     }
 }

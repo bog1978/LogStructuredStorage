@@ -72,12 +72,4 @@ public static class HandlerInstaller
         assembly.GetTypes().Where(t =>
             t is { IsClass: true, IsAbstract: false }
             && t.IsAssignableTo(typeof(IEndpointHandler)));
-
-    public static T AsDeprecated<T>(this T app)
-        where T : IEndpointConventionBuilder =>
-        app.WithOpenApi(o =>
-        {
-            o.Deprecated = true;
-            return o;
-        });
 }

@@ -1,14 +1,15 @@
 using System.Security.Cryptography;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Storage.Api;
 using Storage.Api.Lss;
 using Storage.Api.Lss.Model;
-using Storage.Cluster;
+using Storage.Api.Options;
 
 namespace Storage.Tests;
 
-public sealed class NodeStorageTests : IDisposable
+public sealed class StorageTests : IDisposable
 {
     private readonly IHost _host;
 
@@ -20,9 +21,17 @@ public sealed class NodeStorageTests : IDisposable
         "test_bucket_4"
     ];
 
-    public NodeStorageTests()
+    public StorageTests()
     {
         var builder = Host.CreateApplicationBuilder();
+
+        // Каталог данных чистим до создания хранилища: оно читает разделы в конструкторе.
+        var dataPath = builder.Configuration
+            .GetSection(StorageOptions.SectionName)
+            .Get<StorageOptions>()?.DataPath;
+        if (!string.IsNullOrWhiteSpace(dataPath) && Directory.Exists(dataPath))
+            Directory.Delete(dataPath, true);
+
         var services = builder.Services;
         services.AddCluster(builder.Configuration);
         _host = builder.Build();
@@ -31,22 +40,22 @@ public sealed class NodeStorageTests : IDisposable
     [OneTimeSetUp]
     public async Task Setup()
     {
-        var bucketStorage = _host.Services.GetRequiredService<INodeStorage>();
-        await bucketStorage.DeleteAll(CancellationToken.None);
+        var storage = _host.Services.GetRequiredService<IStorage>();
+        await storage.DeleteAll(CancellationToken.None);
     }
 
     [Test, Order(0)]
     public void CreateBucketsTest()
     {
-        var bucketStorage = _host.Services.GetRequiredService<INodeStorage>();
+        var storage = _host.Services.GetRequiredService<IStorage>();
         foreach (var bucketName in _bucketNames)
-            bucketStorage.GetOrCreateBucket(bucketName);
+            storage.GetOrCreateBucket(bucketName);
     }
 
     [Test, Order(1)]
     public async Task GenericTest()
     {
-        var bucketStorage = _host.Services.GetRequiredService<INodeStorage>();
+        var storage = _host.Services.GetRequiredService<IStorage>();
         var locationList = new List<(DataLocation Location, string Hash)>();
 
         for (var i = 0; i < 500; i++)
@@ -58,14 +67,14 @@ public sealed class NodeStorageTests : IDisposable
             var wHash = Convert.ToBase64String(SHA256.HashData(wData));
             var fileHeader = new FileHeader("test_file.tmp", "", size, DateTimeOffset.UtcNow);
             using var ms = new MemoryStream(wData);
-            var location = await bucketStorage.Write(bucketName, fileHeader, ms, CancellationToken.None);
+            var location = await storage.Write(bucketName, fileHeader, ms, CancellationToken.None);
             locationList.Add((location, wHash));
         }
 
         foreach (var (location, wHash) in locationList)
         {
             using var ms = new MemoryStream();
-            await bucketStorage.Read(location, _ => { }, ms, CancellationToken.None);
+            await storage.Read(location, _ => { }, ms, CancellationToken.None);
             var rData = ms.ToArray();
             var rHash = Convert.ToBase64String(SHA256.HashData(rData));
             Assert.That(rHash, Is.EqualTo(wHash));
@@ -75,9 +84,9 @@ public sealed class NodeStorageTests : IDisposable
     [Test, Order(2)]
     public async Task PolicyTest()
     {
-        var policy = new RetentionPolicy(TimeSpan.Zero);
-        var bucketStorage = _host.Services.GetRequiredService<INodeStorage>();
-        await bucketStorage.ApplyRetentionPolicy(_ => policy, CancellationToken.None);
+        var ttlByBucket = _bucketNames.ToDictionary(x => x, _ => TimeSpan.Zero);
+        var storage = _host.Services.GetRequiredService<IStorage>();
+        await storage.ApplyRetentionPolicy(ttlByBucket, CancellationToken.None);
     }
 
     public void Dispose() =>

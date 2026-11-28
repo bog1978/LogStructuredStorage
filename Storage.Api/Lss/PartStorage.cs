@@ -12,7 +12,7 @@ internal sealed class PartStorage : IDisposable
     private readonly List<PartIndexEntry> _indexEntries;
     private BinaryWriter? _writer;
     private PartHeader _partHeader;
-    private string _partPath;
+    private readonly string _partPath;
     private bool _disposed;
 
     private PartStorage(string partPath, PartHeader partHeader, List<PartIndexEntry> indexEntries, BinaryWriter? writer)
@@ -22,9 +22,20 @@ internal sealed class PartStorage : IDisposable
         _indexEntries = indexEntries;
         _writer = writer;
         PartNumber = _partHeader.PartNumber;
+
+        // Времена берутся из индекса: заголовок хранит только время создания раздела.
+        foreach (var entry in indexEntries)
+            AccountTime(entry.CreatedAt);
     }
 
-    public bool IsHot => _partHeader.PartType == PartTypeEnum.Hot;
+    /// <summary>Раздел запечатан и доступен только для чтения.</summary>
+    public bool IsWarm => _partHeader.IsWarm;
+
+    /// <summary>Время добавления первого файла в раздел. <c>null</c>, если записей нет.</summary>
+    public DateTimeOffset? MinTime { get; private set; }
+
+    /// <summary>Время добавления последнего файла в раздел. <c>null</c>, если записей нет.</summary>
+    public DateTimeOffset? MaxTime { get; private set; }
 
     public int PartNumber { get; }
 
@@ -40,9 +51,9 @@ internal sealed class PartStorage : IDisposable
             await _lock.EnterWriteLockAsync(token);
             isLocked = true;
 
-            if (_partHeader.PartType != PartTypeEnum.Hot)
+            if (_partHeader.IsWarm)
             {
-                activity?.AddEvent($"Раздел {_partPath} в статусе {_partHeader.PartType} — запись невозможна");
+                activity?.AddEvent($"Раздел {_partPath} запечатан — запись невозможна");
                 return -1;
             }
 
@@ -68,7 +79,7 @@ internal sealed class PartStorage : IDisposable
             {
                 _partHeader = _writer.MakeWarmPart(_partHeader);
                 Close();
-                activity?.AddEvent($"Запись файла {fileHeader.FileName} в раздел {_partPath} не удалась: закончилась зона данных или индекс. Раздел переведен в статус 'теплый'.");
+                activity?.AddEvent($"Запись файла {fileHeader.FileName} в раздел {_partPath} не удалась: закончилась зона данных или индекс. Раздел запечатан.");
                 return -1;
             }
 
@@ -86,8 +97,9 @@ internal sealed class PartStorage : IDisposable
                 _writer.WriteIndexEntry(indexEntry);
                 _writer.Flush();
 
-                _partHeader = _writer.UpdateWritePosition(_partHeader, checked((int)recordEnd), fileHeader.CreatedAt);
+                _partHeader = _writer.UpdateWritePosition(_partHeader, checked((int)recordEnd));
                 _indexEntries.Add(indexEntry);
+                AccountTime(fileHeader.CreatedAt);
                 stream.Position = recordEnd;
 
                 activity?.AddEvent($"Файл {fileHeader.FileName} записан в раздел {_partPath}. Индекс: {fileIndex}");
@@ -95,7 +107,7 @@ internal sealed class PartStorage : IDisposable
             }
             catch
             {
-                if (_writer != null && _partHeader.PartType == PartTypeEnum.Hot)
+                if (_writer != null && !_partHeader.IsWarm)
                     stream.Position = _partHeader.WritePosition;
                 throw;
             }
@@ -110,12 +122,6 @@ internal sealed class PartStorage : IDisposable
             if (isLocked)
                 _lock.Release();
         }
-    }
-
-    public Task Read(int fileIndex, Stream outStream, Action<FileHeader> headersCallback, CancellationToken token)
-    {
-        var bucketName = Path.GetFileName(Path.GetDirectoryName(_partPath)) ?? string.Empty;
-        return Read(fileIndex, bucketName, outStream, headersCallback, token);
     }
 
     public async Task Read(
@@ -165,6 +171,7 @@ internal sealed class PartStorage : IDisposable
         }
     }
 
+    /// <summary>Удаляет файл раздела с диска.</summary>
     public async Task Delete(CancellationToken token)
     {
         using var activity = StorageTelemetry.Activity.StartActivity()
@@ -177,8 +184,7 @@ internal sealed class PartStorage : IDisposable
             isLocked = true;
             Close();
             File.Delete(_partPath);
-            activity?.AddEvent($"Раздел {_partPath} удален. Статус: Deleted");
-            _partHeader = _partHeader with { PartType = PartTypeEnum.Deleted };
+            activity?.AddEvent($"Раздел {_partPath} удален");
         }
         catch (Exception ex)
         {
@@ -192,37 +198,37 @@ internal sealed class PartStorage : IDisposable
         }
     }
 
-    public async Task<PartTypeEnum> ApplyRetentionPolicy(RetentionPolicy policy, string bucketColdDir, CancellationToken token)
+    /// <summary>
+    /// Удаляет запечатанный раздел, если истёк срок хранения.
+    /// Открытый для записи раздел политикой не трогается.
+    /// </summary>
+    /// <returns><c>true</c>, если раздел был удалён.</returns>
+    public async Task<bool> ApplyRetentionPolicy(TimeSpan ttl, CancellationToken token)
     {
-        var isLockedRead = false;
-
         using var activity = StorageTelemetry.Activity.StartActivity()
             ?.WithDisplayName($"Применение политики хранения для раздела {_partPath}");
 
+        var isLocked = false;
         try
         {
-            await _lock.EnterReadLockAsync(token);
-            isLockedRead = true;
+            await _lock.EnterWriteLockAsync(token);
+            isLocked = true;
 
-            if (_partHeader.PartType == PartTypeEnum.Hot)
+            if (!_partHeader.IsWarm)
             {
-                activity?.AddEvent($"Раздел {_partPath} в статусе Hot — политика не применяется");
-                return _partHeader.PartType;
+                activity?.AddEvent($"Раздел {_partPath} открыт для записи — политика не применяется");
+                return false;
             }
 
-            if (_partHeader.MaxTime + policy.Ttl < DateTimeOffset.UtcNow)
-            {
-                activity?.AddEvent($"Раздел {_partPath} удален (MaxTime={_partHeader.MaxTime}, Ttl={policy.Ttl})");
-                await DeleteInternal(token);
-            }
-            else if (_partHeader.PartType == PartTypeEnum.Warm &&
-                     _partHeader.MaxTime + policy.Ttl < DateTimeOffset.UtcNow)
-            {
-                activity?.AddEvent($"Раздел {_partPath} перенесен в холодное хранилище (MaxTime={_partHeader.MaxTime}, Ttl={policy.Ttl})");
-                await MakeColdInternal(bucketColdDir, token);
-            }
+            // Пустой запечатанный раздел стареет от времени создания.
+            var maxTime = MaxTime ?? _partHeader.CreatedAt;
+            if (maxTime + ttl >= DateTimeOffset.UtcNow)
+                return false;
 
-            return _partHeader.PartType;
+            activity?.AddEvent($"Раздел {_partPath} удален (MaxTime={maxTime}, Ttl={ttl})");
+            Close();
+            File.Delete(_partPath);
+            return true;
         }
         catch (Exception ex)
         {
@@ -231,7 +237,7 @@ internal sealed class PartStorage : IDisposable
         }
         finally
         {
-            if (isLockedRead)
+            if (isLocked)
                 _lock.Release();
         }
     }
@@ -245,6 +251,15 @@ internal sealed class PartStorage : IDisposable
         _writer = null;
     }
 
+    /// <summary>Учитывает время создания файла в диапазоне времени раздела.</summary>
+    private void AccountTime(DateTimeOffset fileCreatedAt)
+    {
+        if (MinTime == null || fileCreatedAt < MinTime)
+            MinTime = fileCreatedAt;
+        if (MaxTime == null || fileCreatedAt > MaxTime)
+            MaxTime = fileCreatedAt;
+    }
+
     public void Dispose()
     {
         if (_disposed)
@@ -252,120 +267,6 @@ internal sealed class PartStorage : IDisposable
         _disposed = true;
         Close();
         _lock.Dispose();
-    }
-
-    private async Task MakeColdInternal(string bucketColdDir, CancellationToken token)
-    {
-        using var activity = StorageTelemetry.Activity.StartActivity()
-            ?.WithDisplayName($"Перенос раздела {_partPath} в холодное хранилище");
-        var isLocked = false;
-        try
-        {
-            if (!Directory.Exists(bucketColdDir))
-            {
-                Directory.CreateDirectory(bucketColdDir);
-                activity?.AddEvent($"Создана директория для холодных разделов: {bucketColdDir}");
-            }
-
-            var newPath = Path.Combine(bucketColdDir, Path.GetFileName(_partPath));
-            var sourcePath = _partPath;
-            var coldHeader = _partHeader with
-            {
-                PartType = PartTypeEnum.Cold,
-                WritePosition = -1
-            };
-            var tempPath = Path.Combine(bucketColdDir, $"{Path.GetFileName(newPath)}.{Guid.NewGuid():N}.tmp");
-            var movedToFinalPath = false;
-
-            try
-            {
-                await using (var srcStream = new FileStream(sourcePath, FileMode.Open, FileAccess.Read, FileShare.Read))
-                await using (var dstStream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
-                {
-                    using (var writer = new BinaryWriter(dstStream, Encoding.UTF8, leaveOpen: true))
-                        writer.WritePartHeader(coldHeader);
-
-                    srcStream.Position = HeaderExt.HeaderSize;
-                    await srcStream.CopyExactlyAsync(dstStream, srcStream.Length - HeaderExt.HeaderSize, token);
-                    await dstStream.FlushAsync(token);
-                    dstStream.Flush(flushToDisk: true);
-                }
-
-                await _lock.UpgradeToWriteLockAsync(token);
-                isLocked = true;
-
-                if (_partHeader.PartType != PartTypeEnum.Warm || _partPath != sourcePath)
-                {
-                    File.Delete(tempPath);
-                    activity?.AddEvent($"Перенос раздела отменен: состояние или путь раздела изменились");
-                    return;
-                }
-
-                Close();
-                File.Move(tempPath, newPath);
-                movedToFinalPath = true;
-                File.Delete(sourcePath);
-
-                _partPath = newPath;
-                _partHeader = coldHeader;
-                _writer = null;
-            }
-            catch
-            {
-                if (File.Exists(tempPath))
-                    File.Delete(tempPath);
-                if (movedToFinalPath && File.Exists(sourcePath))
-                {
-                    try
-                    {
-                        File.Delete(newPath);
-                    }
-                    catch
-                    {
-                        // Preserve the original exception; startup can report any leftover duplicate.
-                    }
-                }
-                throw;
-            }
-
-            activity?.AddEvent($"Раздел {_partPath} перенесен в холодное хранилище: {newPath}");
-        }
-        catch (Exception ex)
-        {
-            activity?.SetError(ex);
-            throw;
-        }
-        finally
-        {
-            if (isLocked)
-                _lock.DowngradeFromWriteLock();
-        }
-    }
-
-    private async Task DeleteInternal(CancellationToken token)
-    {
-        using var activity = StorageTelemetry.Activity.StartActivity()
-            ?.WithDisplayName($"Удаление раздела {_partPath}");
-        var isLocked = false;
-
-        try
-        {
-            await _lock.UpgradeToWriteLockAsync(token);
-            isLocked = true;
-            Close();
-            File.Delete(_partPath);
-            _partHeader = _partHeader with { PartType = PartTypeEnum.Deleted };
-        }
-        catch (Exception ex)
-        {
-            activity?.SetError(ex);
-            throw;
-        }
-        finally
-        {
-            if (isLocked)
-                _lock.DowngradeFromWriteLock();
-        }
     }
 
     public static PartStorage Create(string partPath)
@@ -382,17 +283,14 @@ internal sealed class PartStorage : IDisposable
         var stream = new FileStream(partPath, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.ReadWrite);
         stream.SetLength(partSizeMb * 1024L * 1024L);
         var writer = new BinaryWriter(stream);
-        var now = DateTimeOffset.UtcNow;
         var partHeader = writer.CreatePartHeader(new PartHeader(
             HeaderExt.FormatMagic,
             HeaderExt.FormatVersion,
             partNumber,
-            PartTypeEnum.Hot,
-            now,
-            now,
-            now,
-            HeaderExt.HeaderZoneSize,
-            0));
+            IsWarm: false,
+            CreatedAt: DateTimeOffset.UtcNow,
+            WritePosition: HeaderExt.HeaderZoneSize,
+            CommittedFileCount: 0));
         stream.Position = HeaderExt.HeaderZoneSize;
         return new PartStorage(partPath, partHeader, [], writer);
     }

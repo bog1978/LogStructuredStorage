@@ -5,17 +5,20 @@ namespace Storage.Api.Lss.Model;
 internal static class HeaderExt
 {
     internal const uint FormatMagic = 0x3253534C; // "LSS2" in little-endian byte order.
-    internal const byte FormatVersion = 2;
+    internal const byte FormatVersion = 3;
     private const int MaxTextFieldCharacters = 255;
 
     internal const int HeaderZoneSize = 100 * 1024;
     internal const int HeaderSize
-        = sizeof(uint)
-        + sizeof(byte) * 2
-        + sizeof(int) * 3
-        + sizeof(long) * 3;
+        = sizeof(uint)      // Magic
+        + sizeof(byte)      // Version
+        + sizeof(int)       // PartNumber
+        + sizeof(byte)      // IsWarm
+        + sizeof(long)      // CreatedAt
+        + sizeof(int)       // WritePosition
+        + sizeof(int);      // CommittedFileCount
     internal const int IndexEntrySize
-        = sizeof(int) * 2 
+        = sizeof(int) * 2
         + sizeof(long);
     internal const int MaxIndexEntries = (HeaderZoneSize - HeaderSize) / IndexEntrySize;
 
@@ -49,34 +52,16 @@ internal static class HeaderExt
         public PartHeader MakeWarmPart(PartHeader header) => writer.UpdatePartHeader(
             header with
             {
-                PartType = PartTypeEnum.Warm,
+                IsWarm = true,
                 WritePosition = -1
             });
 
-        public PartHeader MakeColdPart(PartHeader header) => writer.UpdatePartHeader(
-            header with
-            {
-                PartType = PartTypeEnum.Cold,
-                WritePosition = -1
-            });
-
-        public PartHeader UpdateWritePosition(PartHeader header, int writePosition, DateTimeOffset fileCreatedAt)
-        {
-            var minTime = header.CommittedFileCount == 0 || fileCreatedAt < header.MinTime
-                ? fileCreatedAt
-                : header.MinTime;
-            var maxTime = header.CommittedFileCount == 0 || fileCreatedAt > header.MaxTime
-                ? fileCreatedAt
-                : header.MaxTime;
-
-            return writer.UpdatePartHeader(header with
+        public PartHeader UpdateWritePosition(PartHeader header, int writePosition) =>
+            writer.UpdatePartHeader(header with
             {
                 WritePosition = writePosition,
-                MinTime = minTime,
-                MaxTime = maxTime,
                 CommittedFileCount = checked(header.CommittedFileCount + 1)
             });
-        }
 
         public void WriteIndexEntry(PartIndexEntry entry)
         {
@@ -100,10 +85,8 @@ internal static class HeaderExt
             writer.Write(header.Magic);
             writer.Write(header.Version);
             writer.Write(header.PartNumber);
-            writer.Write((byte)header.PartType);
+            writer.Write(header.IsWarm);
             writer.Write(header.CreatedAt.ToUnixTimeMilliseconds());
-            writer.Write(header.MinTime.ToUnixTimeMilliseconds());
-            writer.Write(header.MaxTime.ToUnixTimeMilliseconds());
             writer.Write(header.WritePosition);
             writer.Write(header.CommittedFileCount);
             writer.Flush();
@@ -129,13 +112,8 @@ internal static class HeaderExt
                 throw new InvalidDataException($"Неподдерживаемая версия файла раздела: {version}.");
 
             var partNumber = reader.ReadInt32();
-            var partType = (PartTypeEnum)reader.ReadByte();
-            if (!Enum.IsDefined(partType))
-                throw new InvalidDataException($"Неизвестный тип раздела: {(byte)partType}.");
-
+            var isWarm = reader.ReadBoolean();
             var createdAt = DateTimeOffset.FromUnixTimeMilliseconds(reader.ReadInt64());
-            var minTime = DateTimeOffset.FromUnixTimeMilliseconds(reader.ReadInt64());
-            var maxTime = DateTimeOffset.FromUnixTimeMilliseconds(reader.ReadInt64());
             var writePosition = reader.ReadInt32();
             var committedFileCount = reader.ReadInt32();
             if (committedFileCount < 0 || committedFileCount > MaxIndexEntries)
@@ -145,10 +123,8 @@ internal static class HeaderExt
                 magic,
                 version,
                 partNumber,
-                partType,
+                isWarm,
                 createdAt,
-                minTime,
-                maxTime,
                 writePosition,
                 committedFileCount);
         }

@@ -1,4 +1,4 @@
-﻿using System.Linq.Expressions;
+using System.Linq.Expressions;
 using LinqToDB;
 using LinqToDB.Linq;
 
@@ -6,16 +6,6 @@ namespace Storage.Api.DataAccess;
 
 internal static class QueryableExt
 {
-    /// <summary>
-    /// Если условие истинно, то применяет фильтр
-    /// </summary>
-    /// <param name="source">Запрос</param>
-    /// <param name="condition">Условие</param>
-    /// <param name="predicate">Фильтр</param>
-    /// <returns>Либо исходный запрос, либо с фильтром (если condition = true)</returns>
-    public static IQueryable<T> WhereIf<T>(this IQueryable<T> source, bool condition, Expression<Func<T, bool>> predicate) =>
-        condition ? source.Where(predicate) : source;
-    
     /// <summary>
     /// Если условие истинно, то добавляет setter
     /// </summary>

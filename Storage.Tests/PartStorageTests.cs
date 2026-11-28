@@ -73,7 +73,7 @@ public class PartStorageTests
             foreach (var (offset, wHash) in offsetList)
             {
                 using var ms = new MemoryStream();
-                await ps2.Read(offset, ms, _ => { }, CancellationToken.None);
+                await ps2.Read(offset, "test", ms, _ => { }, CancellationToken.None);
                 var rData = ms.ToArray();
                 var rHash = Convert.ToBase64String(SHA256.HashData(rData));
                 Assert.That(rHash, Is.EqualTo(wHash));

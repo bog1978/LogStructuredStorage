@@ -20,7 +20,7 @@ internal static class PartFileLoader
             var indexEntries = ReadIndexEntries(stream, partHeader.CommittedFileCount);
             ValidateIndex(stream, indexEntries, partPath);
 
-            if (partHeader.PartType == PartTypeEnum.Hot)
+            if (!partHeader.IsWarm)
                 return OpenWriter(stream, partHeader, indexEntries, partPath);
 
             if (partHeader.WritePosition != -1)

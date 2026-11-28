@@ -8,14 +8,14 @@ internal class ClusterDataAccess(Model.ClusterConnection clusterConnection) : IC
 {
     public async Task<Model.Bucket> CreateBucketAsync(
         string bucketName,
-        TimeSpan ttlHot,
+        TimeSpan ttl,
         CancellationToken token) =>
         await clusterConnection.Buckets
             .Where(x => x.BucketName == bucketName)
             .SingleOrDefaultAsync(token) ??
         await clusterConnection.Buckets
             .Value(x => x.BucketName, bucketName)
-            .Value(x => x.Ttl, ttlHot)
+            .Value(x => x.Ttl, ttl)
             .InsertWithOutputAsync(token);
 
     public async Task<Model.Bucket?> GetBucketAsync(
@@ -32,13 +32,13 @@ internal class ClusterDataAccess(Model.ClusterConnection clusterConnection) : IC
 
     public async Task<Model.Bucket?> UpdateBucketAsync(
         string bucketName,
-        TimeSpan? ttlHot,
+        TimeSpan? ttl,
         CancellationToken token)
     {
         var updatedList = await clusterConnection.Buckets
             .Where(x => x.BucketName == bucketName)
             .AsUpdatable()
-            .SetIf(ttlHot != null, x => x.Ttl, () => ttlHot)
+            .SetIf(ttl != null, x => x.Ttl, () => ttl)
             .UpdateWithOutputAsync((del, ins) => ins)
             .ToListAsync(token);
         return updatedList.SingleOrDefault();

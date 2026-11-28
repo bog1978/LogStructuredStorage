@@ -31,7 +31,7 @@ internal class DownloadFileHandler : IEndpointHandler
         [FromRoute] string fileKey,
         [FromServices] ILogger<GetBucketsHandler> logger,
         [FromServices] IClusterDataAccess clusterDataAccess,
-        [FromServices] INodeStorage nodeStorage,
+        [FromServices] IStorage storage,
         HttpContext context,
         CancellationToken token)
     {
@@ -50,7 +50,7 @@ internal class DownloadFileHandler : IEndpointHandler
         var bucketName = keyParts[0];
 
         var location = new DataLocation(bucketName, partNumber, fileIndex);
-        var bucketStorage = nodeStorage.GetBucket(bucketName);
+        var bucketStorage = storage.GetBucket(bucketName);
         await bucketStorage.Read(location, SetupHeaders, context.Response.Body, token);
 
         activity?.AddEvent($"Файл по ключу {fileKey} успешно отправлен");

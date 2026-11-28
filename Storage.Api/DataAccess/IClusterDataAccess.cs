@@ -6,7 +6,7 @@ internal interface IClusterDataAccess
 {
     Task<Model.Bucket> CreateBucketAsync(
         string bucketName,
-        TimeSpan ttlHot,
+        TimeSpan ttl,
         CancellationToken token);
 
     Task<Model.Bucket?> GetBucketAsync(
@@ -18,6 +18,6 @@ internal interface IClusterDataAccess
 
     Task<Model.Bucket?> UpdateBucketAsync(
         string bucketName,
-        TimeSpan? ttlHot,
+        TimeSpan? ttl,
         CancellationToken token);
 }
