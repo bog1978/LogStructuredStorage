@@ -6,7 +6,6 @@ using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
 using Storage.Api.Internal;
 using Storage.Api.Options;
-using Storage.Cluster;
 
 namespace Storage.Api;
 
@@ -23,13 +22,15 @@ internal sealed class Program
             .WithTracing(bld => bld
                 .AddNpgsql()
                 .AddAspNetCoreInstrumentation()
-                .AddHttpClientInstrumentation())
+                .AddHttpClientInstrumentation()
+                .AddSource(StorageTelemetry.Activity.Name))
             .WithMetrics(bld => bld
                 .AddHttpClientInstrumentation()
                 .AddNpgsqlInstrumentation()
                 .AddAspNetCoreInstrumentation()
                 .AddRuntimeInstrumentation()
-                .AddProcessInstrumentation());
+                .AddProcessInstrumentation()
+                .AddMeter(StorageTelemetry.Meter.Name));
 
         // Настройка конфигурации API
         var apiOptions = builder.Configuration.GetOptions<StorageOptions>();
@@ -58,15 +59,11 @@ internal sealed class Program
                     .AllowAnyMethod()))
             .AddApiHandlers()
             .AddCluster(builder.Configuration)
-            .AddCors(options => options
-                .AddPolicy("all", policy => policy
-                    .AllowAnyOrigin()
-                    .AllowAnyHeader()
-                    .AllowAnyMethod()))
+            .AddValidation()
             .AddHealthChecks();
 
         // Лимит для multipart/form-data из настройки
-        // Лимит загрузки 32 МБ. 0 или отрицательное значение = без ограничения
+        // Лимит загрузки в МБ, задается в настройках. 0 или отрицательное значение = без ограничения
         var bodySizeLimit = apiOptions.BodySizeLimitMb * 1024 * 1024;
         builder.Services.Configure<FormOptions>(options =>
             options.MultipartBodyLengthLimit = bodySizeLimit);

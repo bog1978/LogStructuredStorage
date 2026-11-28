@@ -15,7 +15,7 @@ internal sealed class GetNodesHandler : IEndpointHandler
     public static IEndpointConventionBuilder[] ConfigureEndpoint(IEndpointRouteBuilder builder) =>
     [
         builder
-            .MapGet("/node/", GetNodesAsync)
+            .MapGet("/node", GetNodesAsync)
             .WithName("GetNodes")
             .WithTags("Metadata")
     ];
