@@ -42,7 +42,6 @@ internal class PolicyService(
     private async Task ApplyPolicyAsync(CancellationToken token)
     {
         // Физически удаляется после истечения срока хранения в холодном хранилище.
-        // TODO: Реализовать перенос из горячего в холодное хранилище.
         using var scope = scopeFactory.CreateScope();
         var clusterDataAccess = scope.ServiceProvider.GetRequiredService<IClusterDataAccess>();
         var buckets = await clusterDataAccess.GetBucketsAsync(token);

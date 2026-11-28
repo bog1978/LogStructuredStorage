@@ -59,16 +59,11 @@ internal sealed class Program
                     .AllowAnyMethod()))
             .AddApiHandlers()
             .AddCluster(builder.Configuration)
-            .AddCors(options => options
-                .AddPolicy("all", policy => policy
-                    .AllowAnyOrigin()
-                    .AllowAnyHeader()
-                    .AllowAnyMethod()))
             .AddValidation()
             .AddHealthChecks();
 
         // Лимит для multipart/form-data из настройки
-        // Лимит загрузки 32 МБ. 0 или отрицательное значение = без ограничения
+        // Лимит загрузки в МБ, задается в настройках. 0 или отрицательное значение = без ограничения
         var bodySizeLimit = apiOptions.BodySizeLimitMb * 1024 * 1024;
         builder.Services.Configure<FormOptions>(options =>
             options.MultipartBodyLengthLimit = bodySizeLimit);

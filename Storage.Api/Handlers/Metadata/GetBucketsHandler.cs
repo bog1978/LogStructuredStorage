@@ -15,7 +15,7 @@ internal sealed class GetBucketsHandler : IEndpointHandler
     public static IEndpointConventionBuilder[] ConfigureEndpoint(IEndpointRouteBuilder builder) =>
     [
         builder
-            .MapGet("/bucket/", GetBucketsAsync)
+            .MapGet("/bucket", GetBucketsAsync)
             .WithName("GetBuckets")
             .WithTags("Metadata")
     ];
