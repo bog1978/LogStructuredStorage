@@ -17,23 +17,6 @@ namespace Storage.Client
     [System.CodeDom.Compiler.GeneratedCode("Refitter", "2.1.3.0")]
     public partial interface IStorageApi
     {
-        /// <summary>Список корзин в кластере.</summary>
-        /// <param name="cancellationToken">The cancellation token to cancel the request.</param>
-        /// <returns>OK</returns>
-        /// <exception cref="ApiException">Thrown when the request returns a non-success status code.</exception>
-        [Headers("Accept: application/json")]
-        [Get("/bucket")]
-        Task<ICollection<BucketDto>> GetBucketsAsync(CancellationToken cancellationToken = default);
-
-        /// <summary>Создание новой корзины.</summary>
-        /// <param name="body">body parameter</param>
-        /// <param name="cancellationToken">The cancellation token to cancel the request.</param>
-        /// <returns>Created</returns>
-        /// <exception cref="ApiException">Thrown when the request returns a non-success status code.</exception>
-        [Headers("Accept: application/json", "Content-Type: application/json")]
-        [Post("/bucket")]
-        Task<BucketDto> CreateBucketAsync([Body] BucketCreateDto body, CancellationToken cancellationToken = default);
-
         /// <summary>Запрос корзины по её ИД.</summary>
         /// <param name="bucketId">ИД корзины.</param>
         /// <param name="cancellationToken">The cancellation token to cancel the request.</param>
@@ -52,6 +35,23 @@ namespace Storage.Client
         [Headers("Accept: application/json", "Content-Type: application/json")]
         [Patch("/bucket/{bucketId}")]
         Task<BucketDto> UpdateBucketAsync(string bucketId, [Body] BucketPatchDto body, CancellationToken cancellationToken = default);
+
+        /// <summary>Список корзин в кластере.</summary>
+        /// <param name="cancellationToken">The cancellation token to cancel the request.</param>
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">Thrown when the request returns a non-success status code.</exception>
+        [Headers("Accept: application/json")]
+        [Get("/bucket")]
+        Task<ICollection<BucketDto>> GetBucketsAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>Создание новой корзины.</summary>
+        /// <param name="body">body parameter</param>
+        /// <param name="cancellationToken">The cancellation token to cancel the request.</param>
+        /// <returns>Created</returns>
+        /// <exception cref="ApiException">Thrown when the request returns a non-success status code.</exception>
+        [Headers("Accept: application/json", "Content-Type: application/json")]
+        [Post("/bucket")]
+        Task<BucketDto> CreateBucketAsync([Body] BucketCreateDto body, CancellationToken cancellationToken = default);
 
         /// <summary>Загрузка файла в хранилище.</summary>
         /// <param name="bucketId">bucketId parameter</param>
@@ -78,18 +78,15 @@ namespace Storage.Client
         /// <term>200</term>
         /// <description>OK</description>
         /// </item>
+        /// <item>
+        /// <term>404</term>
+        /// <description>Not Found</description>
+        /// </item>
         /// </list>
         /// </returns>
+        [Headers("Accept: application/octet-stream, text/plain")]
         [Get("/file/{fileKey}")]
         Task<ApiResponse<Stream>> DownloadFileAsync(string fileKey, CancellationToken cancellationToken = default);
-
-        /// <summary>Список узлов в кластере.</summary>
-        /// <param name="cancellationToken">The cancellation token to cancel the request.</param>
-        /// <returns>OK</returns>
-        /// <exception cref="ApiException">Thrown when the request returns a non-success status code.</exception>
-        [Headers("Accept: application/json")]
-        [Get("/node")]
-        Task<ICollection<NodeDto>> GetNodesAsync(CancellationToken cancellationToken = default);
 
     }
 

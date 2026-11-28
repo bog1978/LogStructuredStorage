@@ -32,9 +32,7 @@ internal sealed class NodeStorage : INodeStorage
     public IBucketStorage GetOrCreateBucket(string bucketName)
     {
         var normalizedBucketName = BucketNameValidator.NormalizeAndValidate(bucketName);
-        return _bucketMap.GetOrAdd(normalizedBucketName, key => new(
-            _options.NodeName,
-            _options.HotPath,
+        return _bucketMap.GetOrAdd(normalizedBucketName, key => new(_options.HotPath,
             _options.ColdPath,
             key,
             _options.PartSizeMb));
@@ -86,9 +84,7 @@ internal sealed class NodeStorage : INodeStorage
         foreach (var bucketDir in bucketDirs)
         {
             var bucketName = Path.GetFileName(bucketDir);
-            var bucketStorage = new BucketStorage(
-                _options.NodeName,
-                _options.HotPath,
+            var bucketStorage = new BucketStorage(_options.HotPath,
                 _options.ColdPath,
                 bucketName,
                 _options.PartSizeMb);

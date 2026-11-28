@@ -4,8 +4,6 @@ using Microsoft.AspNetCore.Mvc;
 using Storage.Api.DataAccess;
 using Storage.Api.Dto;
 using Storage.Api.Internal;
-using Storage.Cluster;
-using Storage.Cluster.DataAccess;
 
 namespace Storage.Api.Handlers.Metadata;
 

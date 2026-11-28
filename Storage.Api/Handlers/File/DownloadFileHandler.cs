@@ -1,13 +1,11 @@
 ﻿using System.Globalization;
 using JetBrains.Annotations;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Options;
 using Storage.Api.DataAccess;
 using Storage.Api.Exceptions;
 using Storage.Api.Handlers.Metadata;
 using Storage.Api.Internal;
 using Storage.Api.Lss;
-using Storage.Api.Options;
 using System.Net.Http.Headers;
 using Storage.Api.Lss.Model;
 
@@ -31,7 +29,6 @@ internal class DownloadFileHandler : IEndpointHandler
     [ProducesResponseType<string>(StatusCodes.Status404NotFound)]
     private static async Task DownloadFileAsync(
         [FromRoute] string fileKey,
-        [FromServices] IOptions<StorageOptions> options,
         [FromServices] ILogger<GetBucketsHandler> logger,
         [FromServices] IClusterDataAccess clusterDataAccess,
         [FromServices] INodeStorage nodeStorage,
@@ -42,19 +39,15 @@ internal class DownloadFileHandler : IEndpointHandler
             ?.WithDisplayName($"Скачивание файла по ключу {fileKey}");
 
         var keyParts = fileKey.Split(':');
-        if (keyParts.Length != 4 ||
-            !int.TryParse(keyParts[2], NumberStyles.None, CultureInfo.InvariantCulture, out var partNumber) ||
-            !int.TryParse(keyParts[3], NumberStyles.None, CultureInfo.InvariantCulture, out var fileIndex) ||
+        if (keyParts.Length != 3 ||
+            !int.TryParse(keyParts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var partNumber) ||
+            !int.TryParse(keyParts[2], NumberStyles.None, CultureInfo.InvariantCulture, out var fileIndex) ||
             partNumber < 0 || fileIndex < 0)
         {
             throw new InvalidFileKeyException(fileKey);
         }
 
-        var nodeName = keyParts[0];
-        var bucketName = keyParts[1];
-
-        if (nodeName != options.Value.NodeName)
-            throw new FeatureNotImplementedException("Переадресация на другую ноду.");
+        var bucketName = keyParts[0];
 
         var location = new DataLocation(bucketName, partNumber, fileIndex);
         var bucketStorage = nodeStorage.GetBucket(bucketName);

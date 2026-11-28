@@ -75,7 +75,7 @@ public sealed class NodeStorageTests : IDisposable
     [Test, Order(2)]
     public async Task PolicyTest()
     {
-        var policy = new RetentionPolicy(TimeSpan.Zero, TimeSpan.Zero);
+        var policy = new RetentionPolicy(TimeSpan.Zero);
         var bucketStorage = _host.Services.GetRequiredService<INodeStorage>();
         await bucketStorage.ApplyRetentionPolicy(_ => policy, CancellationToken.None);
     }

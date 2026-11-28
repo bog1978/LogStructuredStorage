@@ -33,14 +33,8 @@ namespace Storage.Client
         [System.Text.Json.Serialization.JsonPropertyName("bucketId")]
         public string BucketId { get; set; }
 
-        [System.Text.Json.Serialization.JsonPropertyName("nodeId")]
-        public string NodeId { get; set; }
-
-        [System.Text.Json.Serialization.JsonPropertyName("ttlHot")]
-        public string TtlHot { get; set; }
-
-        [System.Text.Json.Serialization.JsonPropertyName("ttlCold")]
-        public string TtlCold { get; set; }
+        [System.Text.Json.Serialization.JsonPropertyName("ttl")]
+        public string Ttl { get; set; }
 
     }
 
@@ -51,14 +45,8 @@ namespace Storage.Client
         [System.Text.Json.Serialization.JsonPropertyName("bucketId")]
         public string BucketId { get; set; }
 
-        [System.Text.Json.Serialization.JsonPropertyName("nodeId")]
-        public string NodeId { get; set; }
-
-        [System.Text.Json.Serialization.JsonPropertyName("ttlHot")]
-        public string TtlHot { get; set; }
-
-        [System.Text.Json.Serialization.JsonPropertyName("ttlCold")]
-        public string TtlCold { get; set; }
+        [System.Text.Json.Serialization.JsonPropertyName("ttl")]
+        public string Ttl { get; set; }
 
     }
 
@@ -66,26 +54,8 @@ namespace Storage.Client
     public partial class BucketPatchDto
     {
 
-        [System.Text.Json.Serialization.JsonPropertyName("nodeId")]
-        public string NodeId { get; set; }
-
-        [System.Text.Json.Serialization.JsonPropertyName("ttlHot")]
-        public string TtlHot { get; set; }
-
-        [System.Text.Json.Serialization.JsonPropertyName("ttlCold")]
-        public string TtlCold { get; set; }
-
-    }
-
-    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class NodeDto
-    {
-
-        [System.Text.Json.Serialization.JsonPropertyName("nodeId")]
-        public string NodeId { get; set; }
-
-        [System.Text.Json.Serialization.JsonPropertyName("hostName")]
-        public string HostName { get; set; }
+        [System.Text.Json.Serialization.JsonPropertyName("ttl")]
+        public string Ttl { get; set; }
 
     }
 

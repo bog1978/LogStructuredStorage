@@ -27,13 +27,7 @@ internal sealed class CreateBucketHandler : IEndpointHandler
         CancellationToken token)
     {
         var normalizedBucketName = BucketNameValidator.NormalizeAndValidate(createDto.BucketId);
-
-        var newBucket = await clusterDataAccess.CreateBucketAsync(
-            normalizedBucketName,
-            createDto.NodeId,
-            createDto.TtlHot,
-            createDto.TtlCold,
-            token);
-        return TypedResults.Created($"/bucket/{newBucket.BucketId}", newBucket.ToDto());
+        var newBucket = await clusterDataAccess.CreateBucketAsync(normalizedBucketName, createDto.Ttl, token);
+        return TypedResults.Created($"/bucket/{newBucket.BucketName}", newBucket.ToDto());
     }
 }

@@ -13,7 +13,6 @@ namespace Storage.Api.Lss;
 internal sealed class BucketStorage : IBucketStorage
 {
     private const int WriteRetryCount = 10;
-    private readonly string _nodeName;
     private readonly string _bucketName;
     private readonly int _partSizeMb;
     private readonly string _bucketHotDir;
@@ -22,9 +21,8 @@ internal sealed class BucketStorage : IBucketStorage
     private volatile PartStorage? _partStorage;
     private readonly Lock _lock = new();
 
-    public BucketStorage(string nodeName, string hotDir, string coldDir, string bucketName, int partSizeMb)
+    public BucketStorage(string hotDir, string coldDir, string bucketName, int partSizeMb)
     {
-        _nodeName = nodeName;
         _bucketName = bucketName;
         _partSizeMb = partSizeMb;
         _bucketHotDir = Path.Combine(hotDir, bucketName);
@@ -65,19 +63,16 @@ internal sealed class BucketStorage : IBucketStorage
                 {
                     StorageTelemetry.OperationCounter.Add(
                         1,
-                        new("node", _nodeName),
                         new("bucket", _bucketName),
                         new("operation", "write"),
                         new("status", "success"));
                     StorageTelemetry.FileSizeHistogram.Record(
                         fileHeader.Length / (1024.0 * 1024.0),
-                        new("node", _nodeName),
                         new("bucket", _bucketName),
                         new("operation", "write"));
                     if (activity?.Duration is { } duration)
                         StorageTelemetry.OperationDurationHistogram.Record(
                             duration.TotalMilliseconds,
-                            new("node", _nodeName),
                             new("bucket", _bucketName),
                             new("operation", "write"));
                     return new(_bucketName, hotPart.PartNumber, fileIndex);
@@ -108,7 +103,6 @@ internal sealed class BucketStorage : IBucketStorage
             activity?.SetError(ex);
             StorageTelemetry.OperationCounter.Add(
                 1,
-                new("node", _nodeName),
                 new("bucket", _bucketName),
                 new("operation", "write"),
                 new("status", "error"));
@@ -138,20 +132,17 @@ internal sealed class BucketStorage : IBucketStorage
                 activity?.AddEvent($"Файл с индексом {location.FileIndex} из корзины {_bucketName} отправлен");
                 StorageTelemetry.OperationCounter.Add(
                     1,
-                    new("node", _nodeName),
                     new("bucket", _bucketName),
                     new("operation", "read"),
                     new("status", "success"));
                 if (capturedHeader != null)
                     StorageTelemetry.FileSizeHistogram.Record(
                         capturedHeader.Length / (1024.0 * 1024.0),
-                        new("node", _nodeName),
                         new("bucket", _bucketName),
                         new("operation", "read"));
                 if (activity?.Duration is { } duration)
                     StorageTelemetry.OperationDurationHistogram.Record(
                         duration.TotalMilliseconds,
-                        new("node", _nodeName),
                         new("bucket", _bucketName),
                         new("operation", "read"));
             }
@@ -163,7 +154,6 @@ internal sealed class BucketStorage : IBucketStorage
             activity?.SetError(ex);
             StorageTelemetry.OperationCounter.Add(
                 1,
-                new("node", _nodeName),
                 new("bucket", _bucketName),
                 new("operation", "read"),
                 new("status", "error"));

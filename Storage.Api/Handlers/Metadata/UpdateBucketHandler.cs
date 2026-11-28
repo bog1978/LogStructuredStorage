@@ -31,13 +31,7 @@ internal sealed class UpdateBucketHandler : IEndpointHandler
         CancellationToken token)
     {
         var normalizedBucketName = BucketNameValidator.NormalizeAndValidate(bucketId);
-        var updated =
-            await clusterDataAccess.UpdateBucketAsync(
-                normalizedBucketName,
-                patchDto.NodeId,
-                patchDto.TtlHot,
-                patchDto.TtlCold,
-                token)
+        var updated = await clusterDataAccess.UpdateBucketAsync(normalizedBucketName, patchDto.Ttl, token)
             ?? throw new BucketNotFoundException(bucketId);
         return TypedResults.Ok(updated.ToDto());
     }

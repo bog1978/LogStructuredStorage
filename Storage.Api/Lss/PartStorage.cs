@@ -210,15 +210,15 @@ internal sealed class PartStorage : IDisposable
                 return _partHeader.PartType;
             }
 
-            if (_partHeader.MaxTime + policy.TtlHot + policy.TtlCold < DateTimeOffset.UtcNow)
+            if (_partHeader.MaxTime + policy.Ttl < DateTimeOffset.UtcNow)
             {
-                activity?.AddEvent($"Раздел {_partPath} удален (MaxTime={_partHeader.MaxTime}, TtlHot={policy.TtlHot}, TtlCold={policy.TtlCold})");
+                activity?.AddEvent($"Раздел {_partPath} удален (MaxTime={_partHeader.MaxTime}, Ttl={policy.Ttl})");
                 await DeleteInternal(token);
             }
             else if (_partHeader.PartType == PartTypeEnum.Warm &&
-                     _partHeader.MaxTime + policy.TtlHot < DateTimeOffset.UtcNow)
+                     _partHeader.MaxTime + policy.Ttl < DateTimeOffset.UtcNow)
             {
-                activity?.AddEvent($"Раздел {_partPath} перенесен в холодное хранилище (MaxTime={_partHeader.MaxTime}, TtlHot={policy.TtlHot})");
+                activity?.AddEvent($"Раздел {_partPath} перенесен в холодное хранилище (MaxTime={_partHeader.MaxTime}, Ttl={policy.Ttl})");
                 await MakeColdInternal(bucketColdDir, token);
             }
 

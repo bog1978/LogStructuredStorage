@@ -18,9 +18,6 @@ internal class StorageOptions : IOptionsBase
     [Required(AllowEmptyStrings = false)] 
     public string ConnectionString { get; set; } = string.Empty;
     
-    [Required(AllowEmptyStrings = false), MinLength(5)]
-    public string NodeName { get; set; } = string.Empty;
-    
     [Required]
     public TimeSpan PolicyInterval { get; set; } = TimeSpan.FromSeconds(60);
     

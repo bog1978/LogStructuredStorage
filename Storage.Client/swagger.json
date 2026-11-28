@@ -11,59 +11,6 @@
     }
   ],
   "paths": {
-    "/bucket": {
-      "get": {
-        "tags": [
-          "Metadata"
-        ],
-        "summary": "Список корзин в кластере.",
-        "operationId": "GetBuckets",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/BucketDto"
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Metadata"
-        ],
-        "summary": "Создание новой корзины.",
-        "operationId": "CreateBucket",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BucketCreateDto"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "description": "Created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BucketDto"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/bucket/{bucketId}": {
       "get": {
         "tags": [
@@ -126,6 +73,59 @@
         "responses": {
           "200": {
             "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BucketDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bucket": {
+      "get": {
+        "tags": [
+          "Metadata"
+        ],
+        "summary": "Список корзин в кластере.",
+        "operationId": "GetBuckets",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BucketDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Metadata"
+        ],
+        "summary": "Создание новой корзины.",
+        "operationId": "CreateBucket",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BucketCreateDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
@@ -212,28 +212,22 @@
         ],
         "responses": {
           "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/node": {
-      "get": {
-        "tags": [
-          "Metadata"
-        ],
-        "summary": "Список узлов в кластере.",
-        "operationId": "GetNodes",
-        "responses": {
-          "200": {
             "description": "OK",
             "content": {
-              "application/json": {
+              "application/octet-stream": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/NodeDto"
-                  }
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -251,15 +245,7 @@
             "type": "string",
             "nullable": true
           },
-          "nodeId": {
-            "type": "string",
-            "nullable": true
-          },
-          "ttlHot": {
-            "type": "string",
-            "format": "date-span"
-          },
-          "ttlCold": {
+          "ttl": {
             "type": "string",
             "format": "date-span"
           }
@@ -273,15 +259,7 @@
             "type": "string",
             "nullable": true
           },
-          "nodeId": {
-            "type": "string",
-            "nullable": true
-          },
-          "ttlHot": {
-            "type": "string",
-            "format": "date-span"
-          },
-          "ttlCold": {
+          "ttl": {
             "type": "string",
             "format": "date-span"
           }
@@ -291,32 +269,9 @@
       "BucketPatchDto": {
         "type": "object",
         "properties": {
-          "nodeId": {
-            "type": "string",
-            "nullable": true
-          },
-          "ttlHot": {
+          "ttl": {
             "type": "string",
             "format": "date-span",
-            "nullable": true
-          },
-          "ttlCold": {
-            "type": "string",
-            "format": "date-span",
-            "nullable": true
-          }
-        },
-        "additionalProperties": false
-      },
-      "NodeDto": {
-        "type": "object",
-        "properties": {
-          "nodeId": {
-            "type": "string",
-            "nullable": true
-          },
-          "hostName": {
-            "type": "string",
             "nullable": true
           }
         },

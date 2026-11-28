@@ -14,7 +14,6 @@ internal static class StorageInstaller
     {
         return services
             .AddStorage(configuration)
-            .AddTransient<NodeInitializer>()
             .AddTransient<DatabaseInitializer>()
             .AddHostedService<PolicyService>()
             .BindOptions<StorageOptions>(configuration)
@@ -28,9 +27,6 @@ internal static class StorageInstaller
 
         var dbInitializer = scope.ServiceProvider.GetRequiredService<DatabaseInitializer>();
         dbInitializer.InitializeAsync();
-        
-        var nodeInitializer = scope.ServiceProvider.GetRequiredService<NodeInitializer>();
-        await nodeInitializer.InitializeAsync(CancellationToken.None);
         
         return host;
     }

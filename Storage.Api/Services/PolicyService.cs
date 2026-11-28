@@ -20,17 +20,17 @@ internal class PolicyService(
         while (!token.IsCancellationRequested)
         {
             using var activity = StorageTelemetry.Activity.StartActivity()
-                ?.WithDisplayName($"Применение политики хранения к узлу {_options.NodeName}");
+                ?.WithDisplayName($"Применение политики хранения");
 
             try
             {
                 await ApplyPolicyAsync(token);
-                activity?.AddEvent($"Политика применена к узлу {_options.NodeName}");
+                activity?.AddEvent($"Политика применена");
             }
             catch (Exception ex)
             {
                 activity?.SetError(ex);
-                logger.LogError(ex, "Ошибка применения политики к узлу {NodeName}: {Message}", _options.NodeName, ex.Message);
+                logger.LogError(ex, "Ошибка применения политики: {Message}", ex.Message);
             }
             finally
             {
@@ -45,7 +45,7 @@ internal class PolicyService(
         using var scope = scopeFactory.CreateScope();
         var clusterDataAccess = scope.ServiceProvider.GetRequiredService<IClusterDataAccess>();
         var buckets = await clusterDataAccess.GetBucketsAsync(token);
-        var policyMap = buckets.ToDictionary(x => x.BucketName, x => new RetentionPolicy(x.TtlHot, x.TtlCold));
+        var policyMap = buckets.ToDictionary(x => x.BucketName, x => new RetentionPolicy(x.Ttl));
         await nodeStorage.ApplyRetentionPolicy(x => policyMap[x], token);
     }
 }

@@ -9,19 +9,10 @@ internal class Worker(ILogger<Worker> logger, IStorageApi client)
     {
         try
         {
-            var nodes = await client.GetNodesAsync();
-            if (nodes.Count == 0)
-            {
-                Console.WriteLine("No nodes found");
-                return;
-            }
-
             var bucketCreateDto = new BucketCreateDto
             {
-                NodeId = nodes.First().NodeId,
                 BucketId = "test-bucket",
-                TtlHot = "00:01:00",
-                TtlCold = "01:00:00"
+                Ttl = "00:01:00",
             };
 
             var bucket = await client.CreateBucketAsync(bucketCreateDto);
