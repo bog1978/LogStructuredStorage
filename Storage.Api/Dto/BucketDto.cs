@@ -2,4 +2,5 @@
 
 internal sealed record BucketDto(
     string BucketId,
-    TimeSpan Ttl);
+    TimeSpan Ttl,
+    string? VolumeKey);

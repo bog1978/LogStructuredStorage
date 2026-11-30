@@ -7,6 +7,7 @@ internal interface IClusterDataAccess
     Task<Model.Bucket> CreateBucketAsync(
         string bucketName,
         TimeSpan ttl,
+        string? dataPathKey,
         CancellationToken token);
 
     Task<Model.Bucket?> GetBucketAsync(

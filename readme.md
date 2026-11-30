@@ -30,10 +30,10 @@ Storage (IStorage)              — кэш всех корзин процесс�
               └── Записи файлов — заголовок + тело, одно за другим
 ```
 
-На диске (путь задаётся в конфигурации):
+На диске (пути томов задаются в конфигурации):
 
 ```
-DataPath / <имя_корзины> / 0000000000.lss
+VolumePath / <имя_корзины> / 0000000000.lss
 ```
 
 ### Жизненный цикл раздела
@@ -244,13 +244,16 @@ dotnet test Storage.Tests
 
 | Параметр | Смысл | Пример |
 |----------|--------|--------|
-| `DataPath` | Каталог разделов всех корзин | `D:\Share\docker\data\` |
+| `Volumes` | Корневые пути хранения: ключ тома → каталог | `"default": "D:\Share\docker\data\"` |
+| `DefaultVolume` | Ключ тома по умолчанию (обязан быть в `Volumes`) | `default` |
 | `PartSizeMb` | Размер одного `.lss` (100–1024) | `100` |
 | `ConnectionString` | PostgreSQL | см. `appsettings.json` |
 | `PolicyInterval` | Как часто применять TTL | `00:01:00` |
 | `BodySizeLimitMb` | Лимит тела HTTP-запроса | `16` |
 
-В Docker те же ключи задаются переменными `StorageOptions__DataPath` и т.д.
+Корзины привязаны к тому через колонку `data_path_key` в таблице `bucket`: том выбирается явно при создании корзины (`volumeKey` в теле `POST /bucket`, по умолчанию — `DefaultVolume`). Список ключей томов отдаёт `GET /volume`.
+
+В Docker тома задаются переменными вида `StorageOptions__Volumes__<ключ>` и `StorageOptions__DefaultVolume`.
 
 OpenTelemetry: логи, трейсы и метрики уходят в Seq (`OTEL_EXPORTER_OTLP_ENDPOINT`). Имя сервиса — `Storage.Api`.
 

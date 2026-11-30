@@ -12,6 +12,7 @@ namespace Storage.Tests;
 public sealed class StorageTests : IDisposable
 {
     private readonly IHost _host;
+    private readonly string _defaultVolume;
 
     private readonly string[] _bucketNames =
     [
@@ -25,12 +26,17 @@ public sealed class StorageTests : IDisposable
     {
         var builder = Host.CreateApplicationBuilder();
 
-        // Каталог данных чистим до создания хранилища: оно читает разделы в конструкторе.
-        var dataPath = builder.Configuration
+        // Каталоги данных чистим до создания хранилища: оно читает разделы в конструкторе.
+        var options = builder.Configuration
             .GetSection(StorageOptions.SectionName)
-            .Get<StorageOptions>()?.DataPath;
-        if (!string.IsNullOrWhiteSpace(dataPath) && Directory.Exists(dataPath))
-            Directory.Delete(dataPath, true);
+            .Get<StorageOptions>();
+        _defaultVolume = options?.DefaultVolume ?? "default";
+        if (options != null)
+        {
+            foreach (var dataPath in options.GetEffectiveVolumes().Values)
+                if (!string.IsNullOrWhiteSpace(dataPath) && Directory.Exists(dataPath))
+                    Directory.Delete(dataPath, true);
+        }
 
         var services = builder.Services;
         services.AddCluster(builder.Configuration);
@@ -49,7 +55,7 @@ public sealed class StorageTests : IDisposable
     {
         var storage = _host.Services.GetRequiredService<IStorage>();
         foreach (var bucketName in _bucketNames)
-            storage.GetOrCreateBucket(bucketName);
+            storage.GetOrCreateBucket(bucketName, _defaultVolume);
     }
 
     [Test, Order(1)]

@@ -9,6 +9,7 @@ internal class ClusterDataAccess(Model.ClusterConnection clusterConnection) : IC
     public async Task<Model.Bucket> CreateBucketAsync(
         string bucketName,
         TimeSpan ttl,
+        string? dataPathKey,
         CancellationToken token) =>
         await clusterConnection.Buckets
             .Where(x => x.BucketName == bucketName)
@@ -16,6 +17,7 @@ internal class ClusterDataAccess(Model.ClusterConnection clusterConnection) : IC
         await clusterConnection.Buckets
             .Value(x => x.BucketName, bucketName)
             .Value(x => x.Ttl, ttl)
+            .Value(x => x.DataPathKey, dataPathKey)
             .InsertWithOutputAsync(token);
 
     public async Task<Model.Bucket?> GetBucketAsync(

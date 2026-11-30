@@ -2,13 +2,16 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Storage.Api.Options;
 
-internal class StorageOptions : IOptionsBase
+internal class StorageOptions : IOptionsBase, IValidatableObject
 {
     public static string SectionName => nameof(StorageOptions);
 
-    /// <summary>Каталог, в котором хранятся разделы (.lss) всех корзин.</summary>
+    /// <summary>Ключ тома по умолчанию для создания новых корзин.</summary>
     [Required(AllowEmptyStrings = false)]
-    public string DataPath { get; set; } = string.Empty;
+    public string DefaultVolume { get; set; } = string.Empty;
+
+    /// <summary>Корневые пути хранения: ключ тома → абсолютный путь.</summary>
+    public Dictionary<string, string> Volumes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     [Required, Range(100, 1024)]
     public int PartSizeMb { get; set; } = 100;
@@ -21,4 +24,15 @@ internal class StorageOptions : IOptionsBase
 
     [Range(1, 16)]
     public int BodySizeLimitMb { get; set; }
+
+    /// <summary>Возвращает словарь томов из конфигурации.</summary>
+    public Dictionary<string, string> GetEffectiveVolumes() => Volumes;
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (!Volumes.ContainsKey(DefaultVolume))
+            yield return new ValidationResult(
+                $"DefaultVolume '{DefaultVolume}' не найден среди настроенных Volumes.",
+                [nameof(DefaultVolume)]);
+    }
 }

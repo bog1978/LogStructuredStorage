@@ -8,7 +8,8 @@ internal static class MappingExt
     {
         public BucketDto ToDto() => new(
             bucket.BucketName,
-            bucket.Ttl);
+            bucket.Ttl,
+            bucket.DataPathKey);
     }
 
     public static string GetFileKey(string bucketName, int partNumber, int fileIndex) =>

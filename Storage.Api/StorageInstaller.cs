@@ -27,6 +27,10 @@ internal static class StorageInstaller
 
         var dbInitializer = scope.ServiceProvider.GetRequiredService<DatabaseInitializer>();
         dbInitializer.InitializeAsync();
+
+        // Проверка соответствия корзин в БД и на диске после миграции.
+        var storage = host.Services.GetRequiredService<IStorage>();
+        await storage.ValidateAsync(CancellationToken.None);
         
         return host;
     }

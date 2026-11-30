@@ -5,6 +5,8 @@
 // </auto-generated>
 // ---------------------------------------------------------------------------------------------------
 
+#nullable enable annotations
+
 using LinqToDB;
 using LinqToDB.Mapping;
 using System;
@@ -16,7 +18,8 @@ namespace Storage.Cluster.DataAccess.Model
 	[Table("bucket", Schema = "public")]
 	public partial class Bucket
 	{
-		[Column("bucket_name", CanBeNull = false            , DataType = DataType.NVarChar, DbType = "character varying(16)", IsPrimaryKey = true)] public string   BucketName { get; set; } // character varying(16)
-		[Column("ttl"        , DataType  = DataType.Interval, DbType   = "interval"                                                              )] public TimeSpan Ttl        { get; set; } // interval
+		[Column("bucket_name",    CanBeNull = false            , DataType = DataType.NVarChar, DbType = "character varying(16)", IsPrimaryKey = true)] public string   BucketName    { get; set; } // character varying(16)
+		[Column("ttl",            DataType  = DataType.Interval, DbType   = "interval"                                                              )] public TimeSpan   Ttl         { get; set; } // interval
+		[Column("data_path_key",  CanBeNull = true             , DataType = DataType.NVarChar, DbType = "character varying(32)"                   )] public string?  DataPathKey { get; set; } // character varying(32)
 	}
 }

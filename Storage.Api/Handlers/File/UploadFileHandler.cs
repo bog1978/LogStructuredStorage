@@ -1,10 +1,7 @@
-﻿using JetBrains.Annotations;
+using JetBrains.Annotations;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
-using Storage.Api.DataAccess;
 using Storage.Api.Dto;
-using Storage.Api.Exceptions;
-using Storage.Api.Handlers.Metadata;
 using Storage.Api.Internal;
 using Storage.Api.Lss;
 using Storage.Api.Lss.Model;
@@ -28,8 +25,7 @@ internal class UploadFileHandler : IEndpointHandler
     private static async Task<Created<string>> UploadFileAsync(
         [FromRoute] string bucketId,
         [FromForm] IFormFile formFile,
-        [FromServices] ILogger<GetBucketsHandler> logger,
-        [FromServices] IClusterDataAccess clusterDataAccess,
+        [FromServices] ILogger<UploadFileHandler> logger,
         [FromServices] IStorage storage,
         CancellationToken token)
     {
@@ -37,11 +33,9 @@ internal class UploadFileHandler : IEndpointHandler
             ?.WithDisplayName($"Загрузка файла {formFile.FileName} в корзину {bucketId}");
 
         var normalizedBucketName = BucketNameValidator.NormalizeAndValidate(bucketId);
-        var bucket = await clusterDataAccess.GetBucketAsync(normalizedBucketName, token);
-        if (bucket == null)
-            throw new BucketNotFoundException(bucketId);
 
-        var bucketStorage = storage.GetOrCreateBucket(bucket.BucketName);
+        // Корзина уже в памяти после старта (см. Storage.LoadBuckets / CreateBucketHandler) — в БД не идём.
+        var bucketStorage = storage.GetBucket(normalizedBucketName);
 
         var fileHeader = new FileHeader(
             formFile.FileName,
@@ -52,7 +46,7 @@ internal class UploadFileHandler : IEndpointHandler
         await using var data = formFile.OpenReadStream();
         var location = await bucketStorage.Write(fileHeader, data, token);
 
-        var fileKey = MappingExt.GetFileKey(bucket.BucketName, location.PartNumber, location.FileIndex);
+        var fileKey = MappingExt.GetFileKey(normalizedBucketName, location.PartNumber, location.FileIndex);
 
         activity?.AddEvent($"Файл {formFile.FileName} успешно загружен. Ключ: {fileKey}");
 

@@ -19,7 +19,7 @@ internal static class StorageExt
             Stream data,
             CancellationToken token) =>
             storage
-                .GetOrCreateBucket(bucketName)
+                .GetBucket(bucketName)
                 .Write(fileHeader, data, token);
     }
 }

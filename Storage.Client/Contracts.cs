@@ -36,6 +36,9 @@ namespace Storage.Client
         [System.Text.Json.Serialization.JsonPropertyName("ttl")]
         public string Ttl { get; set; }
 
+        [System.Text.Json.Serialization.JsonPropertyName("volumeKey")]
+        public string VolumeKey { get; set; }
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.7.1.0 (NJsonSchema v11.6.1.0 (Newtonsoft.Json v13.0.0.0))")]
@@ -47,6 +50,9 @@ namespace Storage.Client
 
         [System.Text.Json.Serialization.JsonPropertyName("ttl")]
         public string Ttl { get; set; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("volumeKey")]
+        public string VolumeKey { get; set; }
 
     }
 

@@ -20,7 +20,8 @@ services:
       # Настройки сервиса
       StorageOptions__BodySizeLimitMb: 16
       StorageOptions__ConnectionString: Host=db;Port=5432;Database=lss_cluster;Username=lss_user;Password=lss_password;Include Error Detail=True;
-      StorageOptions__DataPath: /mnt/lssData/data
+      StorageOptions__DefaultVolume: default
+      StorageOptions__Volumes__default: /mnt/lssData/data
       StorageOptions__PartSizeMb: 100
     ports:
       - "9086:8080"

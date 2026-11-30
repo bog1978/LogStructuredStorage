@@ -53,6 +53,14 @@ namespace Storage.Client
         [Post("/bucket")]
         Task<BucketDto> CreateBucketAsync([Body] BucketCreateDto body, CancellationToken cancellationToken = default);
 
+        /// <summary>Список ключей корневых томов хранения.</summary>
+        /// <param name="cancellationToken">The cancellation token to cancel the request.</param>
+        /// <returns>OK</returns>
+        /// <exception cref="ApiException">Thrown when the request returns a non-success status code.</exception>
+        [Headers("Accept: application/json")]
+        [Get("/volume")]
+        Task<ICollection<string>> GetVolumesAsync(CancellationToken cancellationToken = default);
+
         /// <summary>Загрузка файла в хранилище.</summary>
         /// <param name="bucketId">bucketId parameter</param>
         /// <param name="formFile">formFile parameter</param>
